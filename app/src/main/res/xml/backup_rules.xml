@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <include domain="database" path="kopnuspos_local.db" />
+    <include domain="database" path="kopnusform_offline.db" />
+    <include domain="sharedpref" path="kopnus_printer_cal.xml" />
+    <include domain="file" path="datastore/" />
+</full-backup-content>
