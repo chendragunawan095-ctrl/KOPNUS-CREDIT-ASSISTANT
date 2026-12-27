@@ -63,6 +63,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,6 +89,7 @@ import com.example.form.ui.components.CompactPdfFontSelector
 import com.example.form.ui.theme.JetBrainsMono
 import com.example.form.ui.theme.KopnusNavy
 import com.example.form.ui.theme.PosOrange
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -108,6 +110,8 @@ fun PdfPreviewScreen(
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var isPreparingPrint by remember { mutableStateOf(false) }
 
     val exportBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -397,14 +401,23 @@ fun PdfPreviewScreen(
 
                                 val allLandscape = bundle.pages.isNotEmpty() && bundle.pages.all { it.isLandscape }
                                 Button(
+                                    enabled = !isPreparingPrint,
                                     onClick = {
                                         onMarkPrinted()
-                                        PdfPrintHelper.printA4Pdf(
-                                            context,
-                                            bundle.file,
-                                            "KOPNUSPOS_${customerName.ifBlank { "NASABAH" }.uppercase()}",
-                                            forceLandscape = allLandscape
-                                        )
+                                        scope.launch {
+                                            isPreparingPrint = true
+                                            val printFile = try {
+                                                PdfPrintHelper.preparePrintPdf(context, bundle.file, allLandscape)
+                                            } finally {
+                                                isPreparingPrint = false
+                                            }
+                                            PdfPrintHelper.printA4Pdf(
+                                                context,
+                                                printFile,
+                                                "KOPNUSPOS_${customerName.ifBlank { "NASABAH" }.uppercase()}",
+                                                forceLandscape = allLandscape
+                                            )
+                                        }
                                     },
                                     colors = ButtonDefaults.buttonColors(containerColor = PosOrange, contentColor = Color.White),
                                     shape = RoundedCornerShape(12.dp),
@@ -413,10 +426,19 @@ fun PdfPreviewScreen(
                                         .height(50.dp)
                                         .testTag("print_all_a4_button")
                                 ) {
-                                    Icon(Icons.Rounded.Print, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    if (isPreparingPrint) {
+                                        CircularProgressIndicator(
+                                            color = Color.White,
+                                            strokeWidth = 2.dp,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    } else {
+                                        Icon(Icons.Rounded.Print, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    }
                                     Spacer(Modifier.width(6.dp))
                                     Text(
-                                        if (allLandscape && totalPages == 1) "CETAK TTU LANDSCAPE"
+                                        if (isPreparingPrint) "MENYIAPKAN…"
+                                        else if (allLandscape && totalPages == 1) "CETAK TTU LANDSCAPE"
                                         else "CETAK SEMUA ($totalPages HAL)",
                                         maxLines = 1
                                     )

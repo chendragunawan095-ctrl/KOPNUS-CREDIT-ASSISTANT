@@ -138,17 +138,17 @@ object FormDrawersExtra {
         }
 
         // "Yang benar" confirmation block
-        ctx.drawText(ctx.upper(k.NAMA_LENGKAP), 0.478f, 0.562f, sizePt = 8.0f, maxWidthN = 0.45f, bold = true)
-        ctx.drawText(ctx.ttlCombined(), 0.478f, 0.577f, sizePt = 8.0f, maxWidthN = 0.45f)
+        ctx.drawText(ctx.upper(k.NAMA_LENGKAP), 0.4780f, 0.5586f, sizePt = 8.0f, maxWidthN = 0.45f, bold = true)
+        ctx.drawText(ctx.ttlCombined(), 0.4780f, 0.5743f, sizePt = 8.0f, maxWidthN = 0.45f)
         ctx.drawText(
             ctx.get(e.BEDA_ID_BENAR_STATUS).ifBlank { ctx.get(k.STATUS_KAWIN) },
-            0.478f, 0.592f, sizePt = 8.0f, maxWidthN = 0.45f
+            0.4780f, 0.5893f, sizePt = 8.0f, maxWidthN = 0.45f
         )
         ctx.drawText(
             ctx.get(e.BEDA_ID_BENAR_PEKERJAAN).ifBlank { ctx.get(k.PEKERJAAN) },
-            0.478f, 0.608f, sizePt = 8.0f, maxWidthN = 0.45f
+            0.4780f, 0.6053f, sizePt = 8.0f, maxWidthN = 0.45f
         )
-        ctx.drawText(ctx.fullAlamatKtp(), 0.478f, 0.623f, sizePt = 7.4f, maxWidthN = 0.45f)
+        ctx.drawText(ctx.fullAlamatKtp(), 0.4780f, 0.6203f, sizePt = 7.4f, maxWidthN = 0.45f)
 
         // Point 6: Tanda Tangan di Pernyataan / Perjanjian Kredit
         val (_, bm, by) = IndoFormat.splitDate(ctx.get(k.TGL_SURAT))

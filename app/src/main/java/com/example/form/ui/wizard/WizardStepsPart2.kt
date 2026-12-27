@@ -443,7 +443,7 @@ fun StepTandaTangan(
             )
             SignatureSlotCard(
                 label = "3. AO (Account Officer)",
-                subtitle = "Pembukaan Rekening (Petugas), Blokir Pencairan hal. 2, & TTU.",
+                subtitle = "Pembukaan Rekening (Petugas) & TTU.",
                 encoded = v(FormKeys.SIG_AO),
                 onSave = { onUpdate(FormKeys.SIG_AO, it) },
                 testTagPrefix = "wizard_ao_sig"

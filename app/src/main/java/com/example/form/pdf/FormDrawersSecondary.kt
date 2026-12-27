@@ -114,62 +114,60 @@ object FormDrawersSecondary {
 
     fun drawBlokirPencairanPage2(ctx: PdfDrawContext) {
         // Point 4: No Rek Oren & Atas Nama
-        ctx.drawText(ctx.get(FormKeys.NO_REK_OREN), 0.460f, 0.088f, 8.4f, 0.22f, bold = true)
+        ctx.drawText(ctx.get(FormKeys.NO_REK_OREN), 0.4619f, 0.1170f, 8.4f, 0.22f, bold = true)
         ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.165f, 0.1339f, 8.2f, 0.32f, bold = true)
 
-        // Signatures
+        // Signatures (Penerima Kuasa sebelah kanan dikosongkan sesuai permintaan)
         ctx.drawSignatureBox(FormKeys.SIG_NASABAH, 0.135f, 0.388f, 0.310f, 0.442f, strokePt = 1.4f)
         ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.135f, 0.4422f, 8.2f, 0.25f, bold = true)
         ctx.drawText(ctx.get(FormKeys.NOPEN), 0.195f, 0.4622f, 8.2f, 0.20f)
-
-        ctx.drawRoleSignatureBox(FormKeys.SIG_AO, 0.505f, 0.388f, 0.680f, 0.442f, strokePt = 1.4f)
     }
 
     fun drawDantalAnggota(ctx: PdfDrawContext) {
         // Pemohon (titik dua di 0.2648)
-        ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.276f, 0.169f, 8.2f, 0.60f, bold = true)
-        ctx.drawText(ctx.ttlCombined(), 0.276f, 0.185f, 8.0f, 0.60f)
-        ctx.drawText(ctx.fullAlamatKtp(), 0.276f, 0.200f, 7.6f, 0.62f)
-        ctx.drawText(ctx.get(FormKeys.NIK), 0.276f, 0.216f, 8.0f, 0.45f, bold = true)
-        ctx.drawText(ctx.get(FormKeys.NOPEN), 0.276f, 0.232f, 8.0f, 0.45f, bold = true)
+        ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.2760f, 0.1670f, 8.2f, 0.60f, bold = true)
+        ctx.drawText(ctx.ttlCombined(), 0.2760f, 0.1830f, 8.0f, 0.60f)
+        ctx.drawText(ctx.fullAlamatKtp(), 0.2760f, 0.1980f, 7.6f, 0.62f)
+        ctx.drawText(ctx.get(FormKeys.NIK), 0.2760f, 0.2133f, 8.0f, 0.45f, bold = true)
+        ctx.drawText(ctx.get(FormKeys.NOPEN), 0.2760f, 0.2300f, 8.0f, 0.45f, bold = true)
 
         // Pasangan dalam kotak (jika bukan Janda/Duda; titik dua di 0.2799)
-        ctx.drawText(ctx.upper(FormKeys.NAMA_PASANGAN), 0.291f, 0.282f, 8.0f, 0.58f, bold = true)
-        ctx.drawText(ctx.get(FormKeys.TTL_PASANGAN), 0.291f, 0.295f, 7.8f, 0.58f)
+        ctx.drawText(ctx.upper(FormKeys.NAMA_PASANGAN), 0.2910f, 0.2800f, 8.0f, 0.58f, bold = true)
+        ctx.drawText(ctx.get(FormKeys.TTL_PASANGAN), 0.2910f, 0.2930f, 7.8f, 0.58f)
         ctx.drawText(
             ctx.get(FormKeys.ALAMAT_PASANGAN).ifBlank {
                 ctx.fullAlamatKtp().takeIf { ctx.get(FormKeys.NAMA_PASANGAN).isNotBlank() }.orEmpty()
             },
-            0.291f,
-            0.309f,
+            0.2910f,
+            0.3070f,
             7.6f,
             0.58f
         )
-        ctx.drawText(ctx.get(FormKeys.NIK_PASANGAN), 0.291f, 0.323f, 7.8f, 0.45f)
+        ctx.drawText(ctx.get(FormKeys.NIK_PASANGAN), 0.2910f, 0.3210f, 7.8f, 0.45f)
 
         // Point 01: Take Over Dantal details
         val bankAsal = ctx.get(FormKeys.KREDITUR_ASAL)
         val nomDantal = IndoFormat.parseLongSafe(ctx.get(FormKeys.DANTAL_NOMINAL))
             .takeIf { it > 0L } ?: IndoFormat.parseLongSafe(ctx.get(FormKeys.TTU_PELUNASAN_BANK))
         // "di [" dimulai di 0.6835, "dari" di 0.9174
-        ctx.drawText(bankAsal, 0.692f, 0.401f, 8.0f, 0.210f, bold = true)
+        ctx.drawText(bankAsal, 0.6920f, 0.3983f, 8.0f, 0.210f, bold = true)
         if (nomDantal > 0L) {
             // Angka tepat setelah "Rp." (berakhir ~0.289) dan sebelum "[" (0.3977)
-            ctx.drawText(IndoFormat.formatRupiah(nomDantal), 0.295f, 0.417f, 8.0f, 0.095f, bold = true)
+            ctx.drawText(IndoFormat.formatRupiah(nomDantal), 0.2950f, 0.4143f, 8.0f, 0.095f, bold = true)
             // Terbilang di dalam kurung tepat di dalam "[ ... ]" (0.3977 s/d ~0.708)
-            ctx.drawText("(${IndoFormat.terbilangRupiah(nomDantal)})", 0.405f, 0.4143f, 6.0f, 0.296f)
+            ctx.drawText("(${IndoFormat.terbilangRupiah(nomDantal)})", 0.4050f, 0.4123f, 6.0f, 0.296f)
         }
         // "tanggal [" berakhir di 0.2811, "]" ~0.505
-        ctx.drawText(IndoFormat.formatDateLong(ctx.get(FormKeys.DANTAL_TGL_PELUNASAN)), 0.288f, 0.433f, 7.8f, 0.210f)
+        ctx.drawText(IndoFormat.formatDateLong(ctx.get(FormKeys.DANTAL_TGL_PELUNASAN)), 0.2880f, 0.4310f, 7.8f, 0.210f)
 
         // Point 02: Rekening Oren ("atas nama" selesai 0.3074, "dengan" mulai 0.4781; "no rek" selesai ~0.629, "di KSP" mulai 0.7769)
-        ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.312f, 0.480f, 7.6f, 0.156f, bold = true)
-        ctx.drawText(ctx.get(FormKeys.NO_REK_OREN), 0.635f, 0.480f, 7.8f, 0.128f, bold = true)
-        ctx.drawText(ctx.get(FormKeys.DANTAL_CABANG), 0.110f, 0.495f, 7.8f, 0.138f)
+        ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.3120f, 0.4773f, 7.6f, 0.156f, bold = true)
+        ctx.drawText(ctx.get(FormKeys.NO_REK_OREN), 0.6350f, 0.4773f, 7.8f, 0.128f, bold = true)
+        ctx.drawText(ctx.get(FormKeys.DANTAL_CABANG), 0.1100f, 0.4923f, 7.8f, 0.138f)
 
         // Point 03: Bank (sebelum "Cabang" di 0.1601) & Cabang Pelunasan (sesudah "Cabang")
-        ctx.drawText(bankAsal, 0.107f, 0.527f, 7.4f, 0.048f, bold = true)
-        ctx.drawText(ctx.get(FormKeys.DANTAL_CABANG), 0.205f, 0.527f, 7.6f, 0.18f)
+        ctx.drawText(bankAsal, 0.1064f, 0.5230f, 7.4f, 0.048f, bold = true)
+        ctx.drawText(ctx.get(FormKeys.DANTAL_CABANG), 0.2156f, 0.5236f, 7.6f, 0.18f)
 
         // Kota & tanggal tepat di garis titik-titik (baseline 0.6490)
         ctx.drawText(ctx.kotaDanTanggalSurat(), 0.088f, 0.647f, 8.2f, 0.25f)
@@ -189,7 +187,7 @@ object FormDrawersSecondary {
             .takeIf { it > 0L } ?: IndoFormat.parseLongSafe(ctx.get(FormKeys.TTU_PELUNASAN_BANK))
 
         // "KSP Nusantara Cabang ...." (baris 1 baseline=0.2568, titik mulai setelah "Cabang" ~0.594)
-        ctx.drawText(cabang, 0.5874f, 0.256f, 7.6f, 0.088f)
+        ctx.drawText(cabang, 0.5912f, 0.2547f, 7.6f, 0.088f)
         // "Kepala Kantor Cabang ...." (baris 2 baseline=0.2977, titik mulai ~0.506)
         ctx.drawText(cabang, 0.5023f, 0.297f, 7.6f, 0.095f)
 

@@ -142,9 +142,9 @@ object FormDrawersPrimary {
         ctx.drawText(ctx.get(FormKeys.JANGKA_WAKTU), 0.285f, 0.722f, sizePt = 8.2f, maxWidthN = 0.08f, bold = true, align = Paint.Align.CENTER)
         val angs = IndoFormat.parseLongSafe(ctx.get(FormKeys.ANGSURAN))
         if (angs > 0L) {
-            ctx.drawText(IndoFormat.formatRupiah(angs), 0.275f, 0.7427f, sizePt = 8.2f, maxWidthN = 0.30f, bold = true)
+            ctx.drawText(IndoFormat.formatRupiah(angs), 0.2664f, 0.7440f, sizePt = 8.2f, maxWidthN = 0.30f, bold = true)
         }
-        ctx.drawText(ctx.get(FormKeys.NO_REK_OREN), 0.252f, 0.759f, sizePt = 8.2f, maxWidthN = 0.45f, bold = true)
+        ctx.drawText(ctx.get(FormKeys.NO_REK_OREN), 0.2501f, 0.7617f, sizePt = 8.2f, maxWidthN = 0.45f, bold = true)
         if (jenis == JenisPinjaman.TAKE_OVER) {
             ctx.drawText(ctx.get(FormKeys.KREDITUR_ASAL), 0.370f, 0.778f, sizePt = 8.0f, maxWidthN = 0.52f, bold = true)
         }
@@ -156,7 +156,7 @@ object FormDrawersPrimary {
             ctx.drawText("$d/$m/$y", 0.506f, 0.840f, sizePt = 7.8f, maxWidthN = 0.10f)
         }
         ctx.drawSignatureBox(FormKeys.SIG_NASABAH, 0.370f, 0.865f, 0.555f, 0.918f, strokePt = 1.3f)
-        ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.382f, 0.924f, sizePt = 7.8f, maxWidthN = 0.22f, bold = true)
+        ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.3820f, 0.9200f, sizePt = 7.8f, maxWidthN = 0.22f, bold = true)
         ctx.drawText(ctx.get(FormKeys.NOPEN), 0.382f, 0.938f, sizePt = 7.8f, maxWidthN = 0.22f)
     }
 
