@@ -26,6 +26,11 @@ on:
         required: false
         default: false
         type: boolean
+      allow_ephemeral_debug_keystore:
+        description: 'Buat keystore debug sementara jika secret belum ada? (Hanya untuk tes, tidak bisa update menimpa build lain)'
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: build-apk-${{ github.ref }}
@@ -41,10 +46,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -100,6 +105,7 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+          ALLOW_EPHEMERAL_DEBUG: ${{ inputs.allow_ephemeral_debug_keystore }}
         run: |
           if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "$RELEASE_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > my-upload-key.jks
@@ -122,8 +128,23 @@ jobs:
             echo "build_variant=debug" >> "$GITHUB_OUTPUT"
             echo "keystore_path=${PWD}/debug.keystore" >> "$GITHUB_OUTPUT"
             echo "Menggunakan debug.keystore.base64 dari repositori agar tanda tangan aplikasi tetap konsisten."
+          elif [ "$ALLOW_EPHEMERAL_DEBUG" = "true" ]; then
+            echo "::warning::Membuat keystore debug sementara. APK ini hanya untuk pengujian dan tidak bisa dipasang menimpa APK yang ditandatangani kunci lain."
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            echo "build_task=:app:assembleDebug" >> "$GITHUB_OUTPUT"
+            echo "apk_source=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_OUTPUT"
+            echo "build_variant=debug" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=${PWD}/debug.keystore" >> "$GITHUB_OUTPUT"
           else
-            echo "::error::Keystore tidak ditemukan. Tambahkan secret RELEASE_KEYSTORE_BASE64, STORE_PASSWORD, dan KEY_PASSWORD (atau DEBUG_KEYSTORE_BASE64) agar update tidak memutus instalasi lama."
+            echo "::error::Keystore tidak ditemukan di GitHub maupun secrets. Salin isi file debug.keystore.base64 ke GitHub Secret DEBUG_KEYSTORE_BASE64 (Settings -> Secrets and variables -> Actions), atau tambahkan RELEASE_KEYSTORE_BASE64, STORE_PASSWORD, dan KEY_PASSWORD agar pembaruan tetap bisa menimpa aplikasi lama tanpa uninstall."
             exit 1
           fi
 
@@ -145,6 +166,9 @@ jobs:
         id: metadata
         env:
           APK_SOURCE: ${{ steps.keystore.outputs.apk_source }}
+          BUILD_VARIANT: ${{ steps.keystore.outputs.build_variant }}
+          KEYSTORE_PATH: ${{ steps.keystore.outputs.keystore_path }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           VERSION_CODE: ${{ steps.version.outputs.version_code }}
           VERSION_NAME: ${{ steps.version.outputs.version_name }}
           RELEASE_NOTES: ${{ steps.version.outputs.release_notes }}
@@ -159,21 +183,52 @@ jobs:
           APK_DEST="dist/${APK_NAME}"
           cp "$APK_SOURCE" "$APK_DEST"
 
-          SHA256=""
-          APKSIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)"
-          if [ -n "$APKSIGNER" ]; then
-            HEX="$("$APKSIGNER" verify --print-certs "$APK_DEST" | awk -F': *' '/SHA-256 digest:/ {print toupper($2); exit}' | tr -d '[:space:]')"
-            if [ "${#HEX}" -eq 64 ]; then
-              SHA256="$(echo "$HEX" | sed 's/../&:/g;s/:$//')"
+          extract_sha256() {
+            local hex=""
+            hex="$(printf '%s\n' "$1" | grep -iE 'SHA-?256( digest)?:' | head -n 1 | sed -E 's/.*SHA-?256( digest)?:[[:space:]]*//' | tr -cd '0-9a-fA-F' | tr '[:lower:]' '[:upper:]' || true)"
+            if [ "${#hex}" -eq 64 ]; then
+              printf '%s\n' "$hex" | sed 's/../&:/g;s/:$//'
             fi
+          }
+
+          SHA256=""
+          APKSIGNER_OUT=""
+          KT_APK_OUT=""
+          KT_KS_OUT=""
+
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          APKSIGNER=""
+          if [ -n "$SDK_DIR" ] && [ -d "$SDK_DIR/build-tools" ]; then
+            APKSIGNER="$(find "$SDK_DIR/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
+          fi
+          if [ -n "$APKSIGNER" ]; then
+            APKSIGNER_OUT="$("$APKSIGNER" verify --print-certs "$APK_DEST" 2>&1 || true)"
+            SHA256="$(extract_sha256 "$APKSIGNER_OUT")"
           fi
 
           if [ -z "$SHA256" ]; then
-            SHA256="$(keytool -printcert -jarfile "$APK_DEST" | awk -F': *' '/SHA256:/ {print toupper($2); exit}' | tr -d '[:space:]')"
+            KT_APK_OUT="$(keytool -printcert -jarfile "$APK_DEST" 2>&1 || true)"
+            SHA256="$(extract_sha256 "$KT_APK_OUT")"
           fi
 
-          NORM_SHA="$(echo "$SHA256" | tr -cd '0-9A-F')"
+          if [ -z "$SHA256" ] && [ -f "$KEYSTORE_PATH" ]; then
+            if [ "$BUILD_VARIANT" = "release" ]; then
+              KT_ALIAS="upload"
+              KT_PASS="$STORE_PASSWORD"
+            else
+              KT_ALIAS="androiddebugkey"
+              KT_PASS="android"
+            fi
+            KT_KS_OUT="$(KT_PASS="$KT_PASS" keytool -list -v -keystore "$KEYSTORE_PATH" -alias "$KT_ALIAS" -storepass:env KT_PASS 2>&1 || true)"
+            SHA256="$(extract_sha256 "$KT_KS_OUT")"
+          fi
+
+          NORM_SHA="$(printf '%s' "$SHA256" | tr -cd '0-9A-F')"
           if [ "${#NORM_SHA}" -ne 64 ]; then
+            echo "::warning::apksigner path: ${APKSIGNER:-none}"
+            echo "::warning::apksigner output: $(printf '%s' "$APKSIGNER_OUT" | tr '\n' ' ' | cut -c1-300)"
+            echo "::warning::keytool -printcert output: $(printf '%s' "$KT_APK_OUT" | tr '\n' ' ' | cut -c1-300)"
+            echo "::warning::keytool -list output: $(printf '%s' "$KT_KS_OUT" | tr '\n' ' ' | cut -c1-300)"
             echo "::error::Gagal membaca sidik kunci SHA-256 dari APK (${APK_DEST})."
             exit 1
           fi
@@ -200,7 +255,7 @@ jobs:
           cat dist/version.json
 
       - name: Upload private APK & version.json artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Kopnus-v${{ steps.version.outputs.version_name }}-b${{ steps.version.outputs.version_code }}-${{ steps.keystore.outputs.build_variant }}
           path: |
@@ -211,7 +266,7 @@ jobs:
 
       - name: Publish version.json to latest GitHub Release (APK kept private by default)
         if: inputs.publish_apk_to_release != true
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: latest
           name: Kopnus Credit Assistant v${{ steps.version.outputs.version_name }} (Build ${{ steps.version.outputs.version_code }})
@@ -227,7 +282,7 @@ jobs:
 
       - name: Publish version.json & APK to latest GitHub Release (manual opt-in)
         if: inputs.publish_apk_to_release == true
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: latest
           name: Kopnus Credit Assistant v${{ steps.version.outputs.version_name }} (Build ${{ steps.version.outputs.version_code }})
