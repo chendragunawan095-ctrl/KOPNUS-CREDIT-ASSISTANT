@@ -46,14 +46,14 @@ class PrinterCalibrationStore(context: Context) {
     }
 
     fun getSelectedFont(): PdfFontOption =
-        PdfFontOption.fromId(prefs.getString(KEY_PDF_FONT, PdfFontOption.ARIMO.id))
+        PdfFontOption.fromId(prefs.getString(KEY_PDF_FONT, PdfFontOption.PATRICK_HAND.id))
 
     fun setSelectedFont(option: PdfFontOption) {
         prefs.edit().putString(KEY_PDF_FONT, option.id).apply()
     }
 
     fun getSelectedInk(): PdfInkColor =
-        PdfInkColor.fromId(prefs.getString(KEY_PDF_INK, PdfInkColor.NAVY.id))
+        PdfInkColor.fromId(prefs.getString(KEY_PDF_INK, PdfInkColor.BLACK.id))
 
     fun setSelectedInk(ink: PdfInkColor) {
         prefs.edit().putString(KEY_PDF_INK, ink.id).apply()

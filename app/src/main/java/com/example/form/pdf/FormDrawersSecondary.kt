@@ -80,23 +80,23 @@ object FormDrawersSecondary {
         ctx.drawText(ctx.get(FormKeys.NO_PK), 0.425f, 0.421f, 8.0f, 0.35f)
         val plafon = IndoFormat.parseLongSafe(ctx.get(FormKeys.PLAFON))
         if (plafon > 0L) {
-            ctx.drawText(IndoFormat.formatRupiah(plafon), 0.440f, 0.441f, 8.4f, 0.32f, bold = true)
-            ctx.drawText(IndoFormat.terbilang(plafon), 0.440f, 0.460f, 7.6f, 0.36f)
+            ctx.drawText(IndoFormat.formatRupiah(plafon), 0.4429f, 0.4491f, 8.4f, 0.32f, bold = true)
+            ctx.drawText(IndoFormat.terbilang(plafon), 0.440f, 0.4654f, 9.1f, 0.36f)
         }
-        ctx.drawText(ctx.get(FormKeys.JANGKA_WAKTU), 0.425f, 0.480f, 8.4f, 0.08f)
+        ctx.drawText(ctx.get(FormKeys.JANGKA_WAKTU), 0.425f, 0.4847f, 8.4f, 0.08f)
         ctx.drawText(ctx.get(FormKeys.TGL_MULAI), 0.425f, 0.500f, 8.0f, 0.11f)
         ctx.drawText(ctx.get(FormKeys.TGL_JATUH_TEMPO), 0.570f, 0.500f, 8.0f, 0.12f)
         val angs = IndoFormat.parseLongSafe(ctx.get(FormKeys.ANGSURAN))
         if (angs > 0L) {
-            ctx.drawText(IndoFormat.formatRupiah(angs), 0.440f, 0.520f, 8.4f, 0.32f, bold = true)
-            ctx.drawText(IndoFormat.terbilang(angs), 0.440f, 0.539f, 7.6f, 0.36f)
+            ctx.drawText(IndoFormat.formatRupiah(angs), 0.4448f, 0.5254f, 8.4f, 0.32f, bold = true)
+            ctx.drawText(IndoFormat.terbilang(angs), 0.4352f, 0.5424f, 7.6f, 0.36f)
         }
 
         // Point 1f: TBO Docs
         val tboSkDesc = ctx.get(FormKeys.TBO_SK_DESC)
         val tboNonSkDesc = ctx.get(FormKeys.TBO_NONSK_DESC)
         ctx.drawCheck(0.180f, 0.579f, 8.0f, tboSkDesc.isNotBlank())
-        ctx.drawText(tboSkDesc, 0.422f, 0.580f, 8.0f, 0.40f)
+        ctx.drawText(tboSkDesc, 0.422f, 0.5861f, 8.0f, 0.40f)
         ctx.drawCheck(0.180f, 0.598f, 8.0f, tboNonSkDesc.isNotBlank())
         ctx.drawText(tboNonSkDesc, 0.422f, 0.599f, 8.0f, 0.40f)
 
@@ -104,23 +104,23 @@ object FormDrawersSecondary {
         val tboSkNom = IndoFormat.parseLongSafe(ctx.get(FormKeys.TBO_SK_NOMINAL))
         val tboNonSkNom = IndoFormat.parseLongSafe(ctx.get(FormKeys.TBO_NONSK_NOMINAL))
         ctx.drawCheck(0.180f, 0.638f, 8.0f, tboSkNom > 0L)
-        if (tboSkNom > 0L) ctx.drawText(IndoFormat.formatRupiah(tboSkNom), 0.440f, 0.639f, 8.2f, 0.30f, bold = true)
+        if (tboSkNom > 0L) ctx.drawText(IndoFormat.formatRupiah(tboSkNom), 0.4486f, 0.6471f, 8.2f, 0.30f, bold = true)
         ctx.drawCheck(0.180f, 0.658f, 8.0f, tboNonSkNom > 0L)
         if (tboNonSkNom > 0L) ctx.drawText(IndoFormat.formatRupiah(tboNonSkNom), 0.440f, 0.659f, 8.2f, 0.30f, bold = true)
 
         // Point 2: Batas Tanggal TBO
-        ctx.drawText(IndoFormat.formatDateLong(ctx.get(FormKeys.TBO_BATAS_TGL)), 0.255f, 0.720f, 8.2f, 0.30f, bold = true)
+        ctx.drawText(IndoFormat.formatDateLong(ctx.get(FormKeys.TBO_BATAS_TGL)), 0.2102f, 0.7665f, 8.2f, 0.30f, bold = true)
     }
 
     fun drawBlokirPencairanPage2(ctx: PdfDrawContext) {
         // Point 4: No Rek Oren & Atas Nama
         ctx.drawText(ctx.get(FormKeys.NO_REK_OREN), 0.460f, 0.088f, 8.4f, 0.22f, bold = true)
-        ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.165f, 0.109f, 8.2f, 0.32f, bold = true)
+        ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.165f, 0.1339f, 8.2f, 0.32f, bold = true)
 
         // Signatures
         ctx.drawSignatureBox(FormKeys.SIG_NASABAH, 0.135f, 0.388f, 0.310f, 0.442f, strokePt = 1.4f)
-        ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.135f, 0.453f, 8.2f, 0.25f, bold = true)
-        ctx.drawText(ctx.get(FormKeys.NOPEN), 0.195f, 0.471f, 8.2f, 0.20f)
+        ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.135f, 0.4422f, 8.2f, 0.25f, bold = true)
+        ctx.drawText(ctx.get(FormKeys.NOPEN), 0.195f, 0.4622f, 8.2f, 0.20f)
 
         ctx.drawRoleSignatureBox(FormKeys.SIG_AO, 0.505f, 0.388f, 0.680f, 0.442f, strokePt = 1.4f)
     }
@@ -157,7 +157,7 @@ object FormDrawersSecondary {
             // Angka tepat setelah "Rp." (berakhir ~0.289) dan sebelum "[" (0.3977)
             ctx.drawText(IndoFormat.formatRupiah(nomDantal), 0.295f, 0.417f, 8.0f, 0.095f, bold = true)
             // Terbilang di dalam kurung tepat di dalam "[ ... ]" (0.3977 s/d ~0.708)
-            ctx.drawText("(${IndoFormat.terbilangRupiah(nomDantal)})", 0.405f, 0.417f, 6.0f, 0.296f)
+            ctx.drawText("(${IndoFormat.terbilangRupiah(nomDantal)})", 0.405f, 0.4143f, 6.0f, 0.296f)
         }
         // "tanggal [" berakhir di 0.2811, "]" ~0.505
         ctx.drawText(IndoFormat.formatDateLong(ctx.get(FormKeys.DANTAL_TGL_PELUNASAN)), 0.288f, 0.433f, 7.8f, 0.210f)
@@ -189,9 +189,9 @@ object FormDrawersSecondary {
             .takeIf { it > 0L } ?: IndoFormat.parseLongSafe(ctx.get(FormKeys.TTU_PELUNASAN_BANK))
 
         // "KSP Nusantara Cabang ...." (baris 1 baseline=0.2568, titik mulai setelah "Cabang" ~0.594)
-        ctx.drawText(cabang, 0.596f, 0.256f, 7.6f, 0.088f)
+        ctx.drawText(cabang, 0.5874f, 0.256f, 7.6f, 0.088f)
         // "Kepala Kantor Cabang ...." (baris 2 baseline=0.2977, titik mulai ~0.506)
-        ctx.drawText(cabang, 0.508f, 0.297f, 7.6f, 0.095f)
+        ctx.drawText(cabang, 0.5023f, 0.297f, 7.6f, 0.095f)
 
         // Nasabah block (baseline asli spm_dantal.pdf)
         ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.295f, 0.337f, 8.2f, 0.55f, bold = true)
@@ -238,9 +238,9 @@ object FormDrawersSecondary {
         ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.340f, 0.249f, 8.2f, 0.48f, bold = true)
         ctx.drawText(ctx.upper(FormKeys.JENIS_KELAMIN), 0.870f, 0.249f, 8.2f, 0.04f, bold = true, align = Paint.Align.CENTER)
         val (bd, bm, by) = IndoFormat.splitDate(ctx.get(FormKeys.TGL_LAHIR))
-        if (bd.isNotBlank()) ctx.drawSpacedChars(bd, 0.344f, 0.275f, 0.025f, 8.0f)
-        if (bm.isNotBlank()) ctx.drawSpacedChars(bm, 0.422f, 0.275f, 0.025f, 8.0f)
-        if (by.isNotBlank()) ctx.drawSpacedChars(by, 0.497f, 0.275f, 0.025f, 8.0f)
+        if (bd.isNotBlank()) ctx.drawSpacedChars(bd, 0.3441f, 0.2794f, 0.0253f, 8.0f, fieldLabel = "Tgl Lahir Peserta")
+        if (bm.isNotBlank()) ctx.drawSpacedChars(bm, 0.4178f, 0.2794f, 0.0253f, 8.0f, fieldLabel = "Bln Lahir Peserta")
+        if (by.isNotBlank()) ctx.drawSpacedChars(by, 0.4922f, 0.2794f, 0.0250f, 8.0f, fieldLabel = "Thn Lahir Peserta")
         ctx.drawText(ctx.get(FormKeys.NRP_NIP), 0.340f, 0.303f, 8.0f, 0.24f)
         ctx.drawText(ctx.get(FormKeys.NO_KTPA), 0.742f, 0.303f, 8.0f, 0.16f)
         ctx.drawText(ctx.get(FormKeys.KESATUAN), 0.340f, 0.329f, 8.0f, 0.24f)
@@ -353,7 +353,7 @@ object FormDrawersSecondary {
         ctx.drawText(ctx.get(FormKeys.KOTA_SURAT), 0.675f, 0.692f, 8.2f, 0.14f)
         if (sy.length == 4) ctx.drawText(sy.takeLast(2), 0.848f, 0.692f, 8.2f, 0.05f)
         ctx.drawSignatureBox(FormKeys.SIG_NASABAH, 0.675f, 0.720f, 0.855f, 0.772f, strokePt = 1.4f)
-        ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.768f, 0.782f, 8.0f, 0.22f, bold = true, align = Paint.Align.CENTER)
+        ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.768f, 0.7753f, 8.0f, 0.22f, bold = true, align = Paint.Align.CENTER)
     }
 
     /** 10. FO-BIS-PDV-006 Rev. 00 — TANDA TERIMA PENYERAHAN JAMINAN (jika blanko 3-ply habis) */

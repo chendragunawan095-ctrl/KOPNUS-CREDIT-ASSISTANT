@@ -1,0 +1,247 @@
+name: Build & Publish Version Info
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Nama versi (kosongkan untuk otomatis: 1.1.<run_number>)'
+        required: false
+        type: string
+      version_code:
+        description: 'Build / versionCode (kosongkan untuk otomatis: 10 + run_number)'
+        required: false
+        type: string
+      release_notes:
+        description: 'Catatan pembaruan yang tampil di aplikasi'
+        required: false
+        type: string
+      publish_apk_to_release:
+        description: 'Lampirkan APK ke GitHub Release publik? (Biarkan nonaktif agar APK hanya lewat WhatsApp)'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Signed APK & Update version.json
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Ensure gradlew is executable
+        run: chmod +x ./gradlew
+
+      - name: Compute version metadata
+        id: version
+        env:
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_RELEASE_NOTES: ${{ inputs.release_notes }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if [ -n "$INPUT_VERSION_CODE" ]; then
+            if ! [[ "$INPUT_VERSION_CODE" =~ ^[0-9]+$ ]] || [ "$INPUT_VERSION_CODE" -le 0 ]; then
+              echo "::error::version_code harus berupa angka positif."
+              exit 1
+            fi
+            VERSION_CODE="$INPUT_VERSION_CODE"
+          else
+            VERSION_CODE="$((10 + RUN_NUMBER))"
+          fi
+
+          if [ -n "$INPUT_VERSION_NAME" ]; then
+            VERSION_NAME="$INPUT_VERSION_NAME"
+          else
+            VERSION_NAME="1.1.${RUN_NUMBER}"
+          fi
+
+          if [ -n "$INPUT_RELEASE_NOTES" ]; then
+            RELEASE_NOTES="$INPUT_RELEASE_NOTES"
+          else
+            RELEASE_NOTES="Pembaruan v${VERSION_NAME} (Build ${VERSION_CODE}). Hubungi admin via WhatsApp untuk mendapatkan file update agar bisa dipasang langsung tanpa menghapus data."
+          fi
+
+          {
+            echo "version_code=${VERSION_CODE}"
+            echo "version_name=${VERSION_NAME}"
+            echo "release_notes<<EOF_NOTES"
+            echo "${RELEASE_NOTES}"
+            echo "EOF_NOTES"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Versi build: v${VERSION_NAME} (Build ${VERSION_CODE})"
+
+      - name: Prepare signing keystore
+        id: keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$RELEASE_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > my-upload-key.jks
+            echo "build_task=:app:assembleRelease" >> "$GITHUB_OUTPUT"
+            echo "apk_source=app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_OUTPUT"
+            echo "build_variant=release" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=${PWD}/my-upload-key.jks" >> "$GITHUB_OUTPUT"
+            echo "Menggunakan release keystore dari GitHub Secrets."
+          elif [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "$DEBUG_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > debug.keystore
+            echo "build_task=:app:assembleDebug" >> "$GITHUB_OUTPUT"
+            echo "apk_source=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_OUTPUT"
+            echo "build_variant=debug" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=${PWD}/debug.keystore" >> "$GITHUB_OUTPUT"
+            echo "Menggunakan debug keystore dari GitHub Secrets (DEBUG_KEYSTORE_BASE64)."
+          elif [ -f "debug.keystore.base64" ]; then
+            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
+            echo "build_task=:app:assembleDebug" >> "$GITHUB_OUTPUT"
+            echo "apk_source=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_OUTPUT"
+            echo "build_variant=debug" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=${PWD}/debug.keystore" >> "$GITHUB_OUTPUT"
+            echo "Menggunakan debug.keystore.base64 dari repositori agar tanda tangan aplikasi tetap konsisten."
+          else
+            echo "::error::Keystore tidak ditemukan. Tambahkan secret RELEASE_KEYSTORE_BASE64, STORE_PASSWORD, dan KEY_PASSWORD (atau DEBUG_KEYSTORE_BASE64) agar update tidak memutus instalasi lama."
+            exit 1
+          fi
+
+      - name: Build signed APK
+        env:
+          APP_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          APP_VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          KEYSTORE_PATH: ${{ steps.keystore.outputs.keystore_path }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          BUILD_TASK: ${{ steps.keystore.outputs.build_task }}
+        run: |
+          ./gradlew "$BUILD_TASK" \
+            -PappVersionCode="$APP_VERSION_CODE" \
+            -PappVersionName="$APP_VERSION_NAME" \
+            --no-daemon
+
+      - name: Package APK & extract SHA-256 signing fingerprint
+        id: metadata
+        env:
+          APK_SOURCE: ${{ steps.keystore.outputs.apk_source }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          RELEASE_NOTES: ${{ steps.version.outputs.release_notes }}
+        run: |
+          if [ ! -f "$APK_SOURCE" ]; then
+            echo "::error::File APK tidak ditemukan di ${APK_SOURCE}."
+            exit 1
+          fi
+
+          mkdir -p dist
+          APK_NAME="Kopnus-Credit-Assistant-v${VERSION_NAME}-b${VERSION_CODE}.apk"
+          APK_DEST="dist/${APK_NAME}"
+          cp "$APK_SOURCE" "$APK_DEST"
+
+          SHA256=""
+          APKSIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -n "$APKSIGNER" ]; then
+            HEX="$("$APKSIGNER" verify --print-certs "$APK_DEST" | awk -F': *' '/SHA-256 digest:/ {print toupper($2); exit}' | tr -d '[:space:]')"
+            if [ "${#HEX}" -eq 64 ]; then
+              SHA256="$(echo "$HEX" | sed 's/../&:/g;s/:$//')"
+            fi
+          fi
+
+          if [ -z "$SHA256" ]; then
+            SHA256="$(keytool -printcert -jarfile "$APK_DEST" | awk -F': *' '/SHA256:/ {print toupper($2); exit}' | tr -d '[:space:]')"
+          fi
+
+          NORM_SHA="$(echo "$SHA256" | tr -cd '0-9A-F')"
+          if [ "${#NORM_SHA}" -ne 64 ]; then
+            echo "::error::Gagal membaca sidik kunci SHA-256 dari APK (${APK_DEST})."
+            exit 1
+          fi
+
+          python3 - "$VERSION_CODE" "$VERSION_NAME" "$RELEASE_NOTES" "$SHA256" > dist/version.json << 'PYEOF'
+          import json
+          import sys
+
+          payload = {
+              "versionCode": int(sys.argv[1]),
+              "versionName": sys.argv[2],
+              "notes": sys.argv[3],
+              "signingSha256": sys.argv[4],
+          }
+          print(json.dumps(payload, indent=2, ensure_ascii=False))
+          PYEOF
+
+          echo "apk_path=${APK_DEST}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+
+          echo "APK: ${APK_DEST}"
+          echo "SHA-256: ${SHA256}"
+          cat dist/version.json
+
+      - name: Upload private APK & version.json artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kopnus-v${{ steps.version.outputs.version_name }}-b${{ steps.version.outputs.version_code }}-${{ steps.keystore.outputs.build_variant }}
+          path: |
+            ${{ steps.metadata.outputs.apk_path }}
+            dist/version.json
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Publish version.json to latest GitHub Release (APK kept private by default)
+        if: inputs.publish_apk_to_release != true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Kopnus Credit Assistant v${{ steps.version.outputs.version_name }} (Build ${{ steps.version.outputs.version_code }})
+          body: |
+            ${{ steps.version.outputs.release_notes }}
+
+            - **Versi:** v${{ steps.version.outputs.version_name }} (Build ${{ steps.version.outputs.version_code }})
+            - **Variant:** ${{ steps.keystore.outputs.build_variant }}
+            - **Sidik Kunci SHA-256:** `${{ steps.metadata.outputs.sha256 }}`
+            - **Distribusi APK:** Privat melalui admin via WhatsApp (tidak dilampirkan di rilis publik).
+          make_latest: 'true'
+          files: dist/version.json
+
+      - name: Publish version.json & APK to latest GitHub Release (manual opt-in)
+        if: inputs.publish_apk_to_release == true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Kopnus Credit Assistant v${{ steps.version.outputs.version_name }} (Build ${{ steps.version.outputs.version_code }})
+          body: |
+            ${{ steps.version.outputs.release_notes }}
+
+            - **Versi:** v${{ steps.version.outputs.version_name }} (Build ${{ steps.version.outputs.version_code }})
+            - **Variant:** ${{ steps.keystore.outputs.build_variant }}
+            - **Sidik Kunci SHA-256:** `${{ steps.metadata.outputs.sha256 }}`
+          make_latest: 'true'
+          files: |
+            dist/version.json
+            ${{ steps.metadata.outputs.apk_path }}
+
+      - name: Cleanup temporary keystore files
+        if: always()
+        run: rm -f my-upload-key.jks debug.keystore

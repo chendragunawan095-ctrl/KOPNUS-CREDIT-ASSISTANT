@@ -622,4 +622,10 @@ class KopnusViewModel(
                 }
         }
     }
+
+    fun getCurrentApplications(): List<LoanApplicationDoc> =
+        (appsState.value as? AppsUiState.Success)?.items.orEmpty()
+
+    suspend fun importApplicationsRawJson(rawJson: String): Result<Int> =
+        repository.importApplicationsFromJson(rawJson).map { it.size }
 }

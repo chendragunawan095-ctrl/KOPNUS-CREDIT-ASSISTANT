@@ -4,7 +4,10 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,8 +35,12 @@ import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Percent
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.Verified
@@ -85,6 +92,8 @@ fun SettingsScreen(
     accountInfo: LocalAccountInfo,
     darkMode: Boolean,
     adminRatePercent: Double,
+    savedSimCount: Int = 0,
+    savedFormCount: Int = 0,
     onSaveAoProfile: (String, String) -> Unit,
     onSaveSignature: (Bitmap) -> Unit,
     onUnlockSignature: () -> Unit,
@@ -93,6 +102,9 @@ fun SettingsScreen(
     onOpenInsuranceMaster: () -> Unit,
     onToggleDarkMode: (Boolean) -> Unit,
     onLockOrSetupAuth: () -> Unit,
+    onExportFullBackupToUri: (Uri) -> Unit = {},
+    onShareFullBackup: (String) -> Unit = {},
+    onImportBackupFromUri: (Uri) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -100,8 +112,24 @@ fun SettingsScreen(
     var nameInput by remember(aoProfile.name) { mutableStateOf(aoProfile.name) }
     var phoneInput by remember(aoProfile.phone) { mutableStateOf(aoProfile.phone) }
     var showAdminDialog by remember { mutableStateOf(false) }
+    var showFullBackupDialog by remember { mutableStateOf(false) }
     var updateState by remember { mutableStateOf<AppUpdateCheckState>(AppUpdateCheckState.Idle) }
     val appIdentity = remember(context) { AppUpdateChecker.getInstalledIdentity(context) }
+
+    val fullBackupFileName = remember(savedSimCount, savedFormCount) {
+        "KopnusBackup_${savedSimCount}sim_${savedFormCount}form.json"
+    }
+    val exportFullLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) onExportFullBackupToUri(uri)
+        showFullBackupDialog = false
+    }
+    val importAnyLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) onImportBackupFromUri(uri)
+    }
 
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -386,6 +414,20 @@ fun SettingsScreen(
                 }
             }
 
+            // Unified Backup & Restore Card (Simulasi + Formulir)
+            item {
+                BackupRestoreCard(
+                    savedSimCount = savedSimCount,
+                    savedFormCount = savedFormCount,
+                    onExportAll = { showFullBackupDialog = true },
+                    onImportAny = {
+                        importAnyLauncher.launch(
+                            arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")
+                        )
+                    }
+                )
+            }
+
             // In-Place App Update Card
             item {
                 AppUpdateCard(
@@ -543,6 +585,149 @@ fun SettingsScreen(
                 }
             }
         )
+    }
+
+    if (showFullBackupDialog) {
+        AlertDialog(
+            onDismissRequest = { showFullBackupDialog = false },
+            title = { Text("Cadangkan Semua Data") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Export $savedSimCount simulasi dan $savedFormCount berkas formulir ke dalam satu file cadangan .json agar aman saat ganti HP atau reinstall.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = { exportFullLauncher.launch(fullBackupFileName) },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("settings_full_backup_save_button")
+                    ) {
+                        Icon(Icons.Rounded.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Simpan ke File (.json)", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            showFullBackupDialog = false
+                            onShareFullBackup(fullBackupFileName)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("settings_full_backup_share_button")
+                    ) {
+                        Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Bagikan (WhatsApp / Lainnya)", maxLines = 1)
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showFullBackupDialog = false }) {
+                    Text("Tutup")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun BackupRestoreCard(
+    savedSimCount: Int,
+    savedFormCount: Int,
+    onExportAll: () -> Unit,
+    onImportAny: () -> Unit
+) {
+    val hasAny = savedSimCount > 0 || savedFormCount > 0
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Storage,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Cadangan & Pulihkan Data",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "$savedSimCount Simulasi • $savedFormCount Formulir",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = JetBrainsMono,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Text(
+                text = "Simpan seluruh laporan simulasi dan formulir nasabah ke file .json. Saat import, aplikasi otomatis mengenali file gabungan, simulasi saja, atau formulir saja.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onExportAll,
+                    enabled = hasAny,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("settings_export_all_backup_button")
+                ) {
+                    Icon(Icons.Rounded.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Export", maxLines = 1)
+                }
+                Button(
+                    onClick = onImportAny,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("settings_import_all_backup_button")
+                ) {
+                    Icon(Icons.Rounded.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Import", fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
+        }
     }
 }
 
